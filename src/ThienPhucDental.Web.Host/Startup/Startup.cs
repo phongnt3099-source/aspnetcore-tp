@@ -52,6 +52,9 @@ using ThienPhucDental.Web.Startup.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
 using static ThienPhucDental.ProcedureHelpers.StoreProcedureProvider;
 using Tweetinvi.Core.Models.Properties;
+using ThienPhucDental.Bkav;
+using Aspose.Words;
+using Microsoft.Extensions.Logging;
 
 namespace ThienPhucDental.Web.Startup
 {
@@ -72,6 +75,15 @@ namespace ThienPhucDental.Web.Startup
         {
             //ĐĂNG KÝ DAPPER TYPE HANDLER — chạy 1 lần khi app khởi động
             Dapper.SqlMapper.AddTypeHandler(new NullableDateTimeHandler());
+
+            // Đăng ký BkavOptions từ appsettings
+            services.AddSingleton(new BkavOptions
+            {
+                Endpoint = _appConfiguration["Bkav:Endpoint"],
+                PartnerGuid = _appConfiguration["Bkav:PartnerGuid"],
+                PartnerToken = _appConfiguration["Bkav:PartnerToken"],
+                TimeoutSeconds = int.Parse(_appConfiguration["Bkav:TimeoutSeconds"] ?? "60")
+            });
 
             //MVC
             var mvcBuilder = services.AddControllersWithViews(options =>
@@ -117,6 +129,7 @@ namespace ThienPhucDental.Web.Startup
             IdentityRegistrar.Register(services);
             AuthConfigurer.Configure(services, _appConfiguration);
 
+            services.AddHttpContextAccessor();
             services.AddScoped<IStoreProcedureProvider, StoreProcedureProvider>();
 
             if (bool.Parse(_appConfiguration["OpenIddict:IsEnabled"]))
@@ -155,7 +168,14 @@ namespace ThienPhucDental.Web.Startup
                     config.UseSqlServerStorage(_appConfiguration.GetConnectionString("Default"));
                 });
 
-                services.AddHangfireServer();
+                services.AddHangfireServer(options =>
+                {
+                    // 1. Khai báo danh sách Queue (Thứ tự ưu tiên từ trái sang phải)
+                    options.Queues = new[] { "reminder", "pdf", "batch", "default" };
+
+                    // 2. Giảm WorkerCount xuống mức an toàn (8-10 là đủ cho quy mô của bạn)
+                    options.WorkerCount = 8;
+                });
             }
 
             if (WebConsts.GraphQL.Enabled)
@@ -214,6 +234,30 @@ namespace ThienPhucDental.Web.Startup
 
         public void Configure(IApplicationBuilder app, IWebHostEnvironment env, ILoggerFactory loggerFactory)
         {
+            // =========================================================
+            // CẤU HÌNH ASPOSE LICENSE (Chạy 1 lần khi khởi động)
+            // =========================================================
+            try
+            {
+                // Trỏ đúng vào thư mục aspose-lic và file Aspose.lic
+                var licensePath = Path.Combine(AppContext.BaseDirectory, "aspose-lic", "Aspose.lic");
+
+                if (System.IO.File.Exists(licensePath))
+                {
+                    var license = new Aspose.Words.License();
+                    license.SetLicense(licensePath);
+                    loggerFactory.CreateLogger<Startup>().LogInformation("Nạp Aspose.Words license thành công.");
+                }
+                else
+                {
+                    loggerFactory.CreateLogger<Startup>().LogWarning($"Không tìm thấy file license tại {licensePath}");
+                }
+            }
+            catch (Exception ex)
+            {
+                loggerFactory.CreateLogger<Startup>().LogError(ex, "Lỗi khi nạp license Aspose.Words.");
+            }
+            // =========================================================
             //Initializes ABP framework.
             app.UseAbp(options =>
             {

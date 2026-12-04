@@ -14,7 +14,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\ThienPhucDental.GraphQL\ThienPhucDental.GraphQL.csproj" />
-    <ProjectReference Include="..\AbpZeroTemplate.Test.Base\ThienPhucDental.Test.Base.csproj" />
     <ProjectReference Include="..\ThienPhucDental.Test.Base\ThienPhucDental.Test.Base.csproj" />
   </ItemGroup>
   <ItemGroup>

@@ -24,6 +24,11 @@ namespace ThienPhucDental.Medical.Dto
         public string TD_WARRANTY_EXPIRED_DATE { get; set; }
         public bool? TD_HAS_WARRANTY { get; set; }
         public string TD_WARRANTY_START_DATE { get; set; }
-        
+
+        public string CONSENT_DOC_ID { get; set; }
+        public string CONSENT_STATUS { get; set; }
+        public DateTime? CONSENT_SIGNED_DT { get; set; }
+        public string CONSENT_SIGNER_NAME { get; set; }
+        public bool IS_CONSENT_SIGNED { get; set; }
     }
 }

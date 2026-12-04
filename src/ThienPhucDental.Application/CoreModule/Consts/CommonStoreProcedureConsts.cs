@@ -45,6 +45,7 @@ namespace ThienPhucDental.CoreModule.Consts
         public const string MED_EXAMINATION_UPD = "MED_EXAMINATION_Upd";
         public const string MED_EXAMINATION_DEL = "MED_EXAMINATION_Del";
         public const string MED_EXAMINATION_BYID = "MED_EXAMINATION_ById";
+        public const string MED_EXAMINATION_BYID_MULTI = "MED_EXAMINATION_ById_Multi";
         public const string MED_EXAMINATION_SEARCH = "MED_EXAMINATION_Search";
         public const string MED_EXAMINATION_DROPDOWNLIST = "MED_EXAMINATION_Dropdown";
         public const string MED_EXAMINATION_COUNTSTATUS = "MED_EXAMINATION_CountStatus";
@@ -126,5 +127,26 @@ namespace ThienPhucDental.CoreModule.Consts
         public const string AT_REQUEST_APPROVE = "AT_REQUEST_Approve";
         public const string AT_REQUEST_REJECT = "AT_REQUEST_Reject";
         public const string AT_REQUEST_CANCEL = "AT_REQUEST_Cancel";
+
+        public const string MED_RECORD_DRAFT_SEARCH = "MED_RECORD_DRAFT_Search";
+        public const string MED_RECORD_DRAFT_BYID = "MED_RECORD_DRAFT_ById";
+
+        public const string MED_PROCEDURE_RISKS_GET_CONSENT_DATA = "MED_PROCEDURE_RISKS_GetConsentData";
+        public const string MED_SIGNED_DOCUMENTS_INS = "MED_SIGNED_DOCUMENTS_Ins";
+        public const string MED_SIGNED_DOCUMENT_BYID = "MED_SIGNED_DOCUMENT_ById";
+
+        public const string CM_SP_MINIO_AUDIT_LOG_INS = "CM_SP_MINIO_AUDIT_LOG_Ins";
+        public const string CM_SP_MINIO_AUDIT_LOG_GET_PAGED = "CM_SP_MINIO_AUDIT_LOG_GET_PAGED";
+
+        public const string CM_ATTACH_FILE_GET_BY_REF = "CM_ATTACH_FILE_GetByRef";
+        public const string CM_ATTACH_FILE_BY_ID = "CM_ATTACH_FILE_ById";
+        public const string CM_ATTACH_FILE_INS = "CM_ATTACH_FILE_Ins";
+        public const string CM_ATTACH_FILE_UPD = "CM_ATTACH_FILE_Upd";
+        public const string CM_ATTACH_FILE_NOTE_UPD = "CM_ATTACH_FILE_Note_Upd";
+        public const string CM_ATTACH_FILE_DEL = "CM_ATTACH_FILE_Del";
+
+        public const string MED_TREATMENT_PLAN_BYID = "MED_TREATMENT_PLAN_ById";
+        public const string MED_TREATMENT_PLAN_INS = "MED_TREATMENT_PLAN_Ins";
+        public const string MED_TREATMENT_PLAN_UPD = "MED_TREATMENT_PLAN_Upd";
     }
 }

@@ -13,7 +13,6 @@
     <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\AbpZeroTemplate.Test.Base\ThienPhucDental.Test.Base.csproj" />
     <ProjectReference Include="..\ThienPhucDental.Test.Base\ThienPhucDental.Test.Base.csproj" />
   </ItemGroup>
   <ItemGroup>

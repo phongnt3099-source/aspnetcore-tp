@@ -9,6 +9,7 @@ using ThienPhucDental.Chat;
 using ThienPhucDental.Editions;
 using ThienPhucDental.ExtraProperties;
 using ThienPhucDental.Friendships;
+using ThienPhucDental.Invoices;
 using ThienPhucDental.MultiTenancy;
 using ThienPhucDental.MultiTenancy.Accounting;
 using ThienPhucDental.MultiTenancy.Payments;
@@ -49,6 +50,8 @@ namespace ThienPhucDental.EntityFrameworkCore
         public virtual DbSet<UserDelegation> UserDelegations { get; set; }
 
         public virtual DbSet<RecentPassword> RecentPasswords { get; set; }
+
+        public virtual DbSet<BatchJob> BatchJobs { get; set; }
 
         public ThienPhucDentalDbContext(DbContextOptions<ThienPhucDentalDbContext> options)
             : base(options)
@@ -124,7 +127,13 @@ namespace ThienPhucDental.EntityFrameworkCore
                 b.HasIndex(e => new { e.TenantId, e.SourceUserId });
                 b.HasIndex(e => new { e.TenantId, e.TargetUserId });
             });
-            
+
+            modelBuilder.Entity<BatchJob>(b =>
+            {
+                b.ToTable("BatchJobs");
+                b.HasKey(e => e.Id);
+            });
+
             modelBuilder.ConfigureOpenIddict();
         }
     }

@@ -82,15 +82,26 @@ namespace ThienPhucDental.Medical
                     var overdueAlertTime = appointmentTime.AddMinutes(15);
                     if (overdueAlertTime > now)
                     {
-                        await _backgroundJobManager.EnqueueAsync<AppointmentReminderJob, AppointmentReminderArgs>(
-                            new AppointmentReminderArgs
-                            {
-                                AppId = result.Id,
-                                Type = AppointmentReminderType.ReceptionistOverdue15Min,
-                                CreatorUserId = AbpSession.UserId,
-                                TenantId = AbpSession.TenantId
-                            },
-                            delay: overdueAlertTime - now
+                        //await _backgroundJobManager.EnqueueAsync<AppointmentReminderJob, AppointmentReminderArgs>(
+                        //    new AppointmentReminderArgs
+                        //    {
+                        //        AppId = result.Id,
+                        //        Type = AppointmentReminderType.ReceptionistOverdue15Min,
+                        //        CreatorUserId = AbpSession.UserId,
+                        //        TenantId = AbpSession.TenantId
+                        //    },
+                        //    delay: overdueAlertTime - now
+                        //);
+                        var args = new AppointmentReminderArgs
+                        {
+                            AppId = result.Id,
+                            Type = AppointmentReminderType.ReceptionistOverdue15Min,
+                            CreatorUserId = AbpSession.UserId,
+                            TenantId = AbpSession.TenantId
+                        };
+                        Hangfire.BackgroundJob.Schedule<AppointmentReminderJob>(
+                            j => j.ExecuteAsync(args),
+                            overdueAlertTime - now
                         );
                     }
                 }

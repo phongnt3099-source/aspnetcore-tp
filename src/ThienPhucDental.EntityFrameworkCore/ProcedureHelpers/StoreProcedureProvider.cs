@@ -217,18 +217,65 @@ namespace ThienPhucDental.ProcedureHelpers
 
                     
                     var bareName = parameterInfo.PARAMETER_NAME.TrimStart('@');
+                    var parameterValue = direction == ParameterDirection.Output
+                        ? null
+                        : GetParameterValue(property, parameters);
+
+                    // Cô lập hoàn toàn: chỉ kích hoạt khi value là SqlParameter.
+                    // Dùng AddDynamicParams để Dapper dùng nguyên object,
+                    // giữ được SqlDbType.Structured + TypeName cho TVP.
+                    if (parameterValue is SqlParameter sqlParam)
+                    {
+                        sqlParam.ParameterName = bareName;
+                        if (sqlParam.Direction == ParameterDirection.InputOutput
+                            || sqlParam.Direction == ParameterDirection.Output)
+                        {
+                            outputPropertyTable[bareName] = property;
+                        }
+
+                        // 1. Nếu là TVP (Structured) -> Dùng AsTableValuedParameter để giữ TypeName
+                        if (sqlParam.SqlDbType == SqlDbType.Structured && sqlParam.Value is DataTable dt)
+                        {
+                            dapperParams.Add(bareName, dt.AsTableValuedParameter(sqlParam.TypeName));
+                        }
+                        // 2. Các loại SqlParameter khác (Input thường)
+                        else
+                        {
+                            // Xử lý đặc biệt cho VarBinary để tránh lỗi null -> nvarchar
+                            if (sqlParam.SqlDbType == SqlDbType.VarBinary ||
+                                sqlParam.SqlDbType == SqlDbType.Binary ||
+                                sqlParam.SqlDbType == SqlDbType.Image)
+                            {
+                                var val = sqlParam.Value ?? DBNull.Value;
+                                dapperParams.Add(bareName, val, DbType.Binary, sqlParam.Direction);
+                            }
+                            else
+                            {
+                                dapperParams.Add(bareName, sqlParam.Value, DbType.Object, sqlParam.Direction);
+                            }
+                        }
+
+                        continue;
+                    }
+                    // ===== HẾT NHÁNH MỚI =====
 
                     if (direction == ParameterDirection.InputOutput || direction == ParameterDirection.Output)
                     {
                         outputPropertyTable[bareName] = property;  
                     }
 
-                   
-                    var parameterValue = direction == ParameterDirection.Output
-                        ? null
-                        : GetParameterValue(property, parameters);
+                    DbType? dbType = null;
+                    if (parameterInfo.DATA_TYPE != null)
+                    {
+                        var dataTypeLower = parameterInfo.DATA_TYPE.ToLower();
+                        if (dataTypeLower == "varbinary" || dataTypeLower == "binary" || dataTypeLower == "image" || dataTypeLower == "timestamp" || dataTypeLower == "rowversion")
+                        {
+                            dbType = DbType.Binary;
+                            if (parameterValue == null) parameterValue = DBNull.Value;
+                        }
+                    }
 
-                    dapperParams.Add(bareName, parameterValue, null, direction);
+                    dapperParams.Add(bareName, parameterValue, dbType, direction);
                 }
 
                 
@@ -278,6 +325,77 @@ namespace ThienPhucDental.ProcedureHelpers
         {
             var list = await GetDataFromStoredProcedure<dynamic>(storedProcName, parameters);
             return list;
+        }
+        public async Task ProcessMultiResultFromStoredProcedureAsync(string storedProcName,object parameters,Func<SqlMapper.GridReader, Task> mapAction)
+        {
+            var parameterInfos = await GetParameterInfosCachedAsync(storedProcName);
+            var dapperParams = new DynamicParameters();
+            var outputPropertyTable = new Dictionary<string, PropertyInfo>(StringComparer.OrdinalIgnoreCase);
+
+            if (parameters != null)
+            {
+                var properties = parameters.GetType().GetProperties();
+
+                foreach (var property in properties)
+                {
+                    var paramName = GetParameterName(property);
+                    var parameterInfo = GetParameterInfo(parameterInfos, paramName);
+                    if (parameterInfo == null) continue;
+
+                    var direction = GetParameterDirection(parameterInfo);
+
+                    var bareName = parameterInfo.PARAMETER_NAME.TrimStart('@');
+
+                    if (direction == ParameterDirection.InputOutput || direction == ParameterDirection.Output)
+                    {
+                        outputPropertyTable[bareName] = property;
+                    }
+
+                    var parameterValue = direction == ParameterDirection.Output
+                        ? null
+                        : GetParameterValue(property, parameters);
+
+                    dapperParams.Add(bareName, parameterValue, null, direction);
+                }
+
+                var names = new HashSet<string>(dapperParams.ParameterNames, StringComparer.OrdinalIgnoreCase);
+                foreach (var parameterInfo in parameterInfos)
+                {
+                    var bareName = parameterInfo.PARAMETER_NAME.TrimStart('@');
+                    if (names.Contains(bareName)) continue;
+
+                    dapperParams.Add(bareName, null, null, GetParameterDirection(parameterInfo));
+                }
+            }
+
+            try
+            {
+                var connStr = await GetConnectionStringAsync();
+                using (var conn = new SqlConnection(connStr))
+                {
+                    await conn.OpenAsync();
+
+                    using (var multi = await conn.QueryMultipleAsync(
+                        storedProcName, dapperParams,
+                        commandType: CommandType.StoredProcedure,
+                        commandTimeout: commandTimeout))
+                    {
+                        await mapAction(multi);
+                    } 
+
+                    foreach (var pair in outputPropertyTable)
+                    {
+                        var val = dapperParams.Get<object>(pair.Key);
+                        if (val is DBNull) val = null;
+                        pair.Value.SetValue(parameters, val);
+                    }
+                }
+            }
+            catch (UserFriendlyException) { throw; }
+            catch (Exception e)
+            {
+                throw new UserFriendlyException(e.Message, e);
+            }
         }
 
         //public async Task<PagedResultDto<TModel>> GetPagingData<TModel>(string storedProcName, object parameters) where TModel : class
@@ -774,6 +892,18 @@ namespace ThienPhucDental.ProcedureHelpers
                         : paramInfo.CHARACTER_MAXIMUM_LENGTH.ToString();
                     return $"{name} {paramInfo.DATA_TYPE}({len}) = " +
                            (value != null ? "N'" + value.ToString().Replace("'", "''") + "'" : "NULL");
+                case "uniqueidentifier":
+                    Guid? g = null;
+                    if (value is Guid gv) g = gv;
+                    else if (value is Guid?) g = (Guid?)value;
+                    else if (value is string gs && Guid.TryParse(gs, out var parsed)) g = parsed;
+
+                    // Guid.Empty coi như NULL (không lọc)
+                    if (g.HasValue && g.Value != Guid.Empty)
+                    {
+                        return $"{name} {paramInfo.DATA_TYPE} = '{g.Value:D}'";
+                    }
+                    return $"{name} {paramInfo.DATA_TYPE} = NULL";
 
                 default:
                     throw new UserFriendlyException($"Chưa hỗ trợ kiểu dữ liệu: {paramInfo.DATA_TYPE}");

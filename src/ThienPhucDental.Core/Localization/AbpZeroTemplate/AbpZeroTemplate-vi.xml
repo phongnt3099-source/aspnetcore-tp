@@ -801,6 +801,12 @@
     <text name="EditLastTransaction">Sửa phiếu gần nhất</text>
     <text name="Pages_Medical_Examination">Màn hình Khám &amp; Điều trị</text>
     <text name="Pages_Finance_Transaction">Màn hình Phiếu Thu Chi</text>
+    <text name="BatchProgressNotificationDefinition">Tiến độ xử lý hàng loạt</text>
+    <text name="BatchCompletedNotificationDefinition">Hoàn tất xử lý hàng loạt</text>
+    <text name="AppointmentOverdueAlertNotificationDefinition">Cảnh báo lịch hẹn quá giờ</text>
+    <text name="AppointmentOverdueAlertNotificationMessage">
+      Bệnh nhân {patientName} đã quá 15 phút chưa đến.
+    </text>
 
     <!-- Nút thao tác dùng chung (nếu chưa có trong Vi.xml) -->
     <text name="Create">Thêm mới</text>

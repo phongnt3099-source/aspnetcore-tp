@@ -1264,5 +1264,10 @@
     <text name="UpgradeTo">Upgrade to {0} edition</text>
     <text name="YourAccountIsUpgraded">Your account is upgraded successfully</text>
     <text name="SubscriptionPaymentGatewayType_0">Not Selected</text>
+
+    <text name="AppointmentOverdueAlertNotificationDefinition">Appointment Overdue Alert</text>
+    <text name="AppointmentOverdueAlertNotificationMessage">
+      Patient {patientName} (scheduled at {startTime}) is more than 15 minutes late.
+    </text>
   </texts>
 </localizationDictionary>

@@ -13,6 +13,8 @@ namespace ThienPhucDental.Medical.Dto
 
         public int RANGE_TIME { get; set; }
 
+        public int? TENANT_ID { get; set; }
+
         public string HOUR { get; set; }
 
         public string MINUTE { get; set; }

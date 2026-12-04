@@ -32,6 +32,20 @@ namespace ThienPhucDental.Notifications
                     permissionDependency: null
                 )
             );
+            context.Manager.Add(
+               new NotificationDefinition(
+                   "App.Batch.Progress",
+                   displayName: L("BatchProgressNotificationDefinition"),
+                   permissionDependency: null
+               )
+            );
+            context.Manager.Add(
+                new NotificationDefinition(
+                    "App.Batch.Completed",
+                    displayName: L("BatchCompletedNotificationDefinition"),
+                    permissionDependency: null
+                )
+            );
         }
 
         private static ILocalizableString L(string name)

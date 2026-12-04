@@ -40,7 +40,24 @@
     <ProjectReference Include="..\ThienPhucDental.Web.Core\ThienPhucDental.Web.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <None Update="aspose-lic\Aspose.lic">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="TempStorage\MedicalFilesTemp\ConsentTemplate.docx">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="App_Data\AIModels\*.onnx">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Abp.Castle.Log4Net" Version="9.1.0" />
+    <PackageReference Include="Aspose.Words" Version="19.7.0" />
+    <PackageReference Include="Hangfire.Core" Version="1.8.25" />
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.30.0" />
     <PackageReference Include="Microsoft.VisualStudio.Azure.Containers.Tools.Targets" Version="1.19.6" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.1">

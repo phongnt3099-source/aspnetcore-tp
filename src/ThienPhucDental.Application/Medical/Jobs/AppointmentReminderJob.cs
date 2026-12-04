@@ -1,19 +1,16 @@
 ﻿using Abp;
 using Abp.BackgroundJobs;
 using Abp.Dependency;
-using Abp.Domain.Repositories;
 using Abp.Notifications;
 using Abp.RealTime;
+using Hangfire;
 using System;
-using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
 using ThienPhucDental.CoreModule.Consts;
 using ThienPhucDental.Medical.Dto;
 using ThienPhucDental.Notifications;
 using ThienPhucDental.ProcedureHelpers;
-using Abp.RealTime;
 
 namespace ThienPhucDental.Medical.Jobs
 {
@@ -25,12 +22,13 @@ namespace ThienPhucDental.Medical.Jobs
 
     public class AppointmentReminderArgs
     {
-        public string AppId { get; set; } 
+        public string AppId { get; set; }
         public AppointmentReminderType Type { get; set; }
         public long? CreatorUserId { get; set; }
         public int? TenantId { get; set; }
     }
 
+    [Queue("reminder")]
     public class AppointmentReminderJob : AsyncBackgroundJob<AppointmentReminderArgs>, ITransientDependency
     {
         private readonly IStoreProcedureProvider _storeProcedureProvider;
@@ -49,67 +47,63 @@ namespace ThienPhucDental.Medical.Jobs
 
         public override async Task ExecuteAsync(AppointmentReminderArgs args)
         {
-            var appointment = (await _storeProcedureProvider.GetDataFromStoredProcedure<MED_APPOINTMENT_ENTITY>(CommonStoreProcedureConsts.MED_APPOINTMENT_BYID, new
+            // 1. Kích hoạt đúng Tenant Context cho Background Job
+            using (CurrentUnitOfWork.SetTenantId(args.TenantId))
             {
-                P_APP_ID = args.AppId
-            })).FirstOrDefault();
+                var appointment = (await _storeProcedureProvider.GetDataFromStoredProcedure<MED_APPOINTMENT_ENTITY>(
+                    CommonStoreProcedureConsts.MED_APPOINTMENT_BYID,
+                    new { P_APP_ID = args.AppId }
+                )).FirstOrDefault();
 
-            // Chỉ gửi thông báo nếu lịch hẹn tồn tại và trạng thái vẫn là "chua-den"
-            if (appointment == null || appointment.APP_STATUS != "chua-den")
-            {
-                return;
-            }
-
-            // 3. Xử lý thông báo theo loại Job
-            if (args.Type == AppointmentReminderType.DoctorBefore15Min)
-            {
-                // Nhắc Bác sĩ trước 15 phút
-                if (long.TryParse(appointment.APP_DOC_ID ?? appointment.DOC_ID, out long docUserId))
+                // Chỉ gửi thông báo nếu lịch hẹn tồn tại và trạng thái vẫn là "chua-den"
+                if (appointment == null || appointment.APP_STATUS != "chua-den")
                 {
-                    await _notificationPublisher.PublishAsync(
-                        notificationName: "App.Appointment.DoctorReminder",
-                        data: new MessageNotificationData(
-                            $"Lịch hẹn với bệnh nhân {appointment.CUS_NAME} sẽ bắt đầu lúc {appointment.START_TIME}."
-                        ),
-                        severity: NotificationSeverity.Info,
-                        userIds: new[] { new UserIdentifier(null, docUserId) }
-                    );
+                    return;
                 }
-            }
-            else if (args.Type == AppointmentReminderType.ReceptionistOverdue15Min)
-            {
-                // Báo Lễ tân khi khách trễ 15 phút (gửi đích danh cho người đã tạo lịch)
-                if (args.CreatorUserId.HasValue)
+
+                // 2. Xử lý thông báo theo loại Job
+                if (args.Type == AppointmentReminderType.DoctorBefore15Min)
                 {
-                    var targetUser = new UserIdentifier(args.TenantId, args.CreatorUserId.Value);
-
-                    // 1. Kiểm tra xem Server có thấy User này đang kết nối SignalR không
-                    var onlineClients = await _onlineClientManager.GetAllByUserIdAsync(targetUser);
-
-                    Logger.Info($"[SignalR Check] Số lượng kết nối online của UserId {args.CreatorUserId}: {onlineClients.Count}");
-
-                    if (onlineClients.Count == 0)
+                    // Nhắc Bác sĩ trước 15 phút
+                    var docIdStr = appointment.APP_DOC_ID ?? appointment.DOC_ID;
+                    if (long.TryParse(docIdStr, out long docUserId))
                     {
-                        Logger.Warn($"[SignalR Warning] User {args.CreatorUserId} (Tenant: {args.TenantId}) KHÔNG có kết nối nào online!");
+                        var doctorIdentifier = new UserIdentifier(args.TenantId, docUserId);
+
+                        await _notificationPublisher.PublishAsync(
+                            notificationName: "App.Appointment.DoctorReminder",
+                            data: new MessageNotificationData(
+                                $"Lịch hẹn với bệnh nhân {appointment.CUS_NAME} sẽ bắt đầu lúc {appointment.START_TIME}."
+                            ),
+                            severity: NotificationSeverity.Info,
+                            userIds: new[] { doctorIdentifier }
+                        );
                     }
-
-                    var allClients = await _onlineClientManager.GetAllClientsAsync();
-
-                    Logger.Info($"[SignalR Debug] Tổng số kết nối trên toàn Server: {allClients.Count}");
-                    foreach (var client in allClients)
+                }
+                else if (args.Type == AppointmentReminderType.ReceptionistOverdue15Min)
+                {
+                    // Báo Lễ tân khi khách trễ 15 phút (gửi cho người tạo lịch)
+                    if (args.CreatorUserId.HasValue)
                     {
-                        Logger.Info($"--> Client online: ConnectionId={client.ConnectionId}, UserId={client.UserId}, TenantId={client.TenantId}");
-                    }
+                        var targetUser = new UserIdentifier(args.TenantId, args.CreatorUserId.Value);
 
-                    // 2. Bắn thông báo
-                    await _notificationPublisher.PublishAsync(
-                        notificationName: AppNotificationNames.AppointmentOverdueAlert,
-                        data: new MessageNotificationData(
-                            $"Bệnh nhân {appointment.CUS_NAME} (Hẹn lúc: {appointment.START_TIME}) đã quá 15 phút chưa đến."
-                        ),
-                        severity: NotificationSeverity.Warn,
-                        userIds: new[] { targetUser }
-                    );
+                        var onlineClients = await _onlineClientManager.GetAllByUserIdAsync(targetUser);
+                        Logger.Info($"[SignalR Check] Số kết nối online của UserId {args.CreatorUserId} (Tenant {args.TenantId}): {onlineClients.Count}");
+
+                        if (onlineClients.Count == 0)
+                        {
+                            Logger.Warn($"[SignalR Warning] User {args.CreatorUserId} (Tenant {args.TenantId}) KHÔNG online để nhận thông báo quá hạn.");
+                        }
+
+                        await _notificationPublisher.PublishAsync(
+                            notificationName: AppNotificationNames.AppointmentOverdueAlert,
+                            data: new MessageNotificationData(
+                                $"Bệnh nhân {appointment.CUS_NAME} (Hẹn lúc: {appointment.START_TIME}) đã quá 15 phút chưa đến."
+                            ),
+                            severity: NotificationSeverity.Warn,
+                            userIds: new[] { targetUser }
+                        );
+                    }
                 }
             }
         }

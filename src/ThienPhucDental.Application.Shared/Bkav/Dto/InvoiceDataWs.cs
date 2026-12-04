@@ -1,0 +1,14 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace ThienPhucDental.Bkav.Dto
+{
+    public class InvoiceDataWs
+    {
+        public BkavInvoice Invoice { get; set; }
+        public List<InvoiceDetailWs> ListInvoiceDetailsWS { get; set; }
+        public long PartnerInvoiceID { get; set; }
+        public string PartnerInvoiceStringID { get; set; }
+    }
+}
