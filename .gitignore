@@ -135,3 +135,4 @@ src/MateWorkx.Web.Public/wwwroot/view-resources/Views/_Bundles
 src/MateWorkx.Web.Public/wwwroot/view-resources/**/*.min.*
 src/MateWorkx.Web.Public/wwwroot/Common/**/*.min.*
 src/MateWorkx.Web.Public/node_modules
+/src/ThienPhucDental.Web.Host
